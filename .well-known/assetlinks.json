@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.umair4544.twa",
+        "sha256_cert_fingerprints": ["5E:F7:FD:E9:37:49:A7:C3:DB:45:4C:79:3B:1D:49:B7:51:CB:06:B5:7F:E1:7C:BC:FD:BF:C0:0F:7A:A0:B4:A3"]
+      }
+    }]
