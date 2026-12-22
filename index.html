@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ur-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f5c3a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<title>Aam Pakro</title>
+<style>
+/* layout: one screen, score bar above a full-height orchard canvas */
+:root{--sky:#bfe6f5;--leaf:#1f5c3a;--mango:#ffb000;--ink:#14301f;--paper:#fffdf4}
+html,body{height:100%}
+body{background:var(--leaf);color:var(--ink);font-family:'Baloo 2',system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;box-sizing:border-box;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:10px;gap:8px}
+header{width:100%;max-width:480px;display:flex;justify-content:space-between;align-items:center;color:var(--paper);font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
+button{font:800 18px 'Baloo 2',system-ui,sans-serif;background:var(--mango);color:var(--ink);border:0;border-radius:12px;padding:6px 16px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--paper)}
+main{position:relative;flex:1;min-height:0;width:100%;max-width:480px;border-radius:18px;overflow:hidden;background:var(--sky)}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#menu{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(20,48,31,.55)}
+.card{background:var(--paper);border-radius:18px;padding:18px 24px;text-align:center;max-width:82%}
+h1{margin:0;font-size:36px;line-height:1.2}
+p{margin:6px 0 12px;font-size:16px}
+body{margin:0}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><span id="s">Score 0</span><span id="l">Jaan 3</span><button id="pb">Roko</button></header>
+<main>
+<canvas id="c" aria-label="Aam Pakro game"></canvas>
+<div id="menu"><div class="card">
+<h1 id="h">Aam Pakro!</h1>
+<p id="m">Tokri ko ungli se khiskao ya arrow keys dabao.<br>Aam pakro (+1), sunehra aam (+5).<br>Pathar se bacho. Aam gira to jaan gayi!</p>
+<button id="go">Khelo</button>
+</div></div>
+</main>
+<script>
+const $=id=>document.getElementById(id),c=$('c'),g=c.getContext('2d');
+let W=300,H=500,x=150,items=[],pops=[],score=0,lives=3,best=0,state='menu',t=0,last=0,key=0,ac;
+try{best=+localStorage.getItem('aam-best')||0}catch(e){}
+function size(){const r=c.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);x=Math.min(x,W-40)}
+new ResizeObserver(()=>{size();draw()}).observe(c);
+function beep(f,d=.1){if(!ac)return;const o=ac.createOscillator(),v=ac.createGain();o.frequency.value=f;v.gain.setValueAtTime(.12,ac.currentTime);v.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(v);v.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
+function hud(){$('s').textContent='Score '+score+'  |  Best '+best;$('l').textContent='Jaan '+lives}
+function start(){try{ac=ac||new AudioContext()}catch(e){}items=[];pops=[];score=0;lives=3;t=0;x=W/2;state='play';$('menu').hidden=true;$('pb').textContent='Roko';hud()}
+function show(h,m,b){$('h').textContent=h;$('m').textContent=m;$('go').textContent=b;$('menu').hidden=false}
+function pause(){if(state==='play'){state='pause';show('Waqfa','Chai pi lo, phir wapas aao.','Jari rakho')}}
+$('go').onclick=()=>{if(state==='pause'){state='play';$('menu').hidden=true}else start()};
+$('pb').onclick=pause;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+const move=e=>{if(state==='play'){const r=c.getBoundingClientRect();x=Math.max(40,Math.min(W-40,e.clientX-r.left))}};
+c.onpointerdown=move;c.onpointermove=move;
+onkeydown=e=>{if(e.key==='ArrowLeft'){key=-1;e.preventDefault()}if(e.key==='ArrowRight'){key=1;e.preventDefault()}if(e.key==='p')pause()};
+onkeyup=e=>{if(e.key.startsWith('Arrow'))key=0};
+function update(dt){
+ t+=dt;x=Math.max(40,Math.min(W-40,x+key*420*dt));
+ const level=1+Math.floor(score/10);
+ if(!items.length||items[items.length-1].y>Math.max(95,190-level*14)){
+  const r=Math.random();
+  items.push({x:28+Math.random()*(W-56),y:-24,k:r<.2?'rock':r<.28?'gold':'aam',v:Math.min(430,130+level*28)})}
+ const by=H-62;
+ for(const i of items){
+  const prev=i.y;i.y+=i.v*dt;
+  if(prev<by&&i.y>=by&&Math.abs(i.x-x)<50){i.done=true;
+   if(i.k==='rock'){lives--;beep(110,.3);pop('Aaouch!',i.x,by,'#b3261e')}
+   else{const n=i.k==='gold'?5:1;score+=n;beep(n>1?1040:660);pop(n>1?'Wah! +5':'+1',i.x,by,'#14301f')}}
+  else if(i.y>H){i.done=true;if(i.k!=='rock'){lives--;beep(200,.2);pop('Gir gaya!',i.x,H-30,'#b3261e')}}
+ }
+ items=items.filter(i=>!i.done);
+ pops.forEach(p=>{p.y-=45*dt;p.a-=dt});pops=pops.filter(p=>p.a>0);
+ if(score>best){best=score;try{localStorage.setItem('aam-best',best)}catch(e){}}
+ hud();
+ if(lives<=0){state='over';show('Khel khatam!','Aap ka score: '+score+'. Best: '+best+'.','Dobara khelo')}
+}
+function pop(s,px,py,col){pops.push({s,x:Math.max(45,Math.min(W-45,px)),y:py-20,a:.9,col})}
+function ell(px,py,rx,ry,col,rot=0){g.fillStyle=col;g.beginPath();g.ellipse(px,py,rx,ry,rot,0,7);g.fill()}
+function draw(){
+ g.fillStyle='#bfe6f5';g.fillRect(0,0,W,H);
+ ell(W-55,90,30,30,'#ffd95e');
+ ell(W*.2,H-20,W*.6,90,'#8cc766');ell(W*.85,H-10,W*.6,75,'#76b655');
+ g.fillStyle='#4f8f3a';g.fillRect(0,H-28,W,28);
+ for(let i=0;i<=W+40;i+=45){ell(i,4,38,30,'#2f7d46');ell(i+22,-4,34,30,'#1f5c3a')}
+ for(const i of items){
+  if(i.k==='rock'){ell(i.x,i.y,20,16,'#5d6470',.3);ell(i.x-6,i.y-5,7,4,'#8b93a0',.3)}
+  else{const gold=i.k==='gold';
+   if(gold)ell(i.x,i.y,28,28,'rgba(255,244,150,.7)');
+   ell(i.x,i.y,16,20,gold?'#ffd700':'#ffb000',.45);
+   if(!gold)ell(i.x+5,i.y+5,7,10,'#f4731c',.45);
+   ell(i.x-6,i.y-7,3,6,'#fff3c4',.6);
+   ell(i.x+9,i.y-20,10,4,'#2f7d46',-.5)}
+ }
+ const y=H-62;
+ g.strokeStyle='#7a4a1e';g.lineWidth=5;g.beginPath();g.arc(x,y+6,32,Math.PI,0);g.stroke();
+ g.fillStyle='#b9772f';g.beginPath();g.moveTo(x-44,y+4);g.lineTo(x+44,y+4);g.lineTo(x+32,y+40);g.lineTo(x-32,y+40);g.fill();
+ g.lineWidth=2;for(let k=-24;k<=24;k+=16){g.beginPath();g.moveTo(x+k,y+6);g.lineTo(x+k*.75,y+38);g.stroke()}
+ g.fillStyle='#7a4a1e';g.fillRect(x-46,y,92,8);
+ g.font="800 20px 'Baloo 2',system-ui";g.textAlign='center';
+ for(const p of pops){g.fillStyle=p.col;g.fillText(p.s,p.x,p.y)}
+}
+function loop(n){const dt=Math.min(.04,(n-last)/1000||0);last=n;if(state==='play')update(dt);draw();requestAnimationFrame(loop)}
+size();hud();requestAnimationFrame(loop);
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
+</body>
+</html>
